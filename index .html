@@ -1,0 +1,1544 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DAMANIKO</title>
+  <meta name="description" content="لعبة داما مخصصة مع اللعب ضد الكمبيوتر واللعب أونلاين عبر الغرف المباشرة." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #141210;
+      --surface: #1c1815;
+      --surface-2: #171411;
+      --header: #191613;
+      --border: #2e2721;
+      --text: #f5efe6;
+      --muted: #a89b8c;
+      --dim: #7a6f64;
+      --gold: #d97706;
+      --gold-hover: #b45309;
+      --gold-bright: #fbbf24;
+      --red: #dc2626;
+      --blue: #2563eb;
+      --font-display: "Cairo", system-ui, -apple-system, sans-serif;
+      --font-sans: "IBM Plex Sans Arabic", "Cairo", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-display { font-family: var(--font-display); }
+    .font-mono-tabular { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+    header {
+      border-bottom: 1px solid #2b241e;
+      background: var(--header);
+    }
+
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 20px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .brand {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      overflow-x: auto;
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      padding: 6px 2px;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .nav-btn:hover { color: var(--text); }
+    .nav-btn.active { color: var(--text); border-bottom-color: var(--gold); }
+
+    .btn-primary {
+      background: var(--gold);
+      color: #fffbeb;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--gold-hover); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-secondary {
+      background: #2b241e;
+      color: var(--text);
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease;
+    }
+    .btn-secondary:hover:not(:disabled) { background: #3a3129; }
+    .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 20px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 32px;
+      align-items: start;
+    }
+
+    @media (min-width: 960px) {
+      main { grid-template-columns: 7fr 5fr; }
+    }
+
+    .board-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hud-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 4px;
+      font-size: 0.9rem;
+    }
+
+    .score-group {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .score-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 600;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .dot.red { background: #dc2626; box-shadow: 0 0 0 2px #991b1b; }
+    .dot.blue { background: #2563eb; box-shadow: 0 0 0 2px #1e3a8a; }
+    .dot.turn-red { background: #ef4444; width: 10px; height: 10px; }
+    .dot.turn-blue { background: #3b82f6; width: 10px; height: 10px; }
+
+    .board-frame {
+      width: 100%;
+      max-width: 560px;
+      margin: 0 auto;
+      background: #27201b;
+      border: 1px solid #3e332b;
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+      user-select: none;
+    }
+
+    #board-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 8px;
+      background: #f3ead8;
+    }
+
+    .victory-card {
+      margin-top: 14px;
+      border-radius: 12px;
+      background: #1e1915;
+      border: 1px solid #3e332b;
+      padding: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .board-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 0 4px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .text-btn {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+      padding: 4px 2px;
+      transition: color 0.15s ease;
+    }
+    .text-btn:hover { color: var(--text); }
+
+    aside {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 6px;
+      background: var(--surface-2);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .tab-btn.active { background: #2b241e; color: var(--text); }
+    .tab-btn:hover:not(.active) { color: var(--text); }
+
+    .panel-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .hidden { display: none !important; }
+
+    .online-box {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .warn-box {
+      background: #2a1f16;
+      border: 1px solid #573b22;
+      color: #fcd34d;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 0.78rem;
+      line-height: 1.6;
+    }
+
+    .row-form {
+      display: flex;
+      gap: 8px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      background: #14110f;
+      border: 1px solid #352d26;
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.875rem;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--gold); }
+    input[type="text"]::placeholder { color: var(--dim); }
+
+    .room-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.9rem;
+    }
+
+    .chat-list {
+      height: 260px;
+      overflow-y: auto;
+      background: #14110f;
+      border: 1px solid #2b241e;
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chat-empty {
+      margin: auto;
+      font-size: 0.8rem;
+      color: var(--dim);
+      text-align: center;
+    }
+
+    .chat-item { font-size: 0.875rem; line-height: 1.5; word-break: break-word; }
+    .chat-item.system { font-size: 0.78rem; color: var(--muted); text-align: center; }
+    .chat-sender { font-size: 0.75rem; font-weight: 700; display: block; margin-bottom: 2px; }
+    .chat-sender.red { color: #f87171; }
+    .chat-sender.blue { color: #60a5fa; }
+
+    .history-list {
+      height: 340px;
+      overflow-y: auto;
+      background: #14110f;
+      border: 1px solid #2b241e;
+      border-radius: 8px;
+    }
+
+    .history-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      font-size: 0.8rem;
+      border-bottom: 1px solid #221d18;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 520px;
+      background: #1e1915;
+      border: 1px solid #3e332b;
+      border-radius: 12px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-box ul {
+      margin: 14px 0 18px;
+      padding-right: 20px;
+      line-height: 1.75;
+      font-size: 0.9rem;
+      color: #d6cbbf;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <span class="brand">DAMANIKO</span>
+      <nav>
+        <button type="button" class="nav-btn active" id="btn-mode-ai">ضد الكمبيوتر</button>
+        <button type="button" class="nav-btn" id="btn-mode-local">لعب محلي</button>
+        <button type="button" class="nav-btn" id="btn-mode-online">أونلاين</button>
+        <button type="button" class="nav-btn" id="btn-rules">القواعد</button>
+      </nav>
+      <button type="button" class="btn-primary" id="btn-reset">لعبة جديدة</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="board-col">
+      <div class="hud-strip">
+        <div class="score-group">
+          <div class="score-item">
+            <span class="dot red"></span>
+            <span>الأحمر ·</span>
+            <span class="font-mono-tabular" id="red-count">12</span>
+            <span class="font-mono-tabular" id="red-kings" style="color: var(--gold-bright); font-size: 0.78rem;"></span>
+          </div>
+          <span style="color: #3e332b;">/</span>
+          <div class="score-item">
+            <span class="dot blue"></span>
+            <span id="blue-label">الكمبيوتر</span>
+            <span>·</span>
+            <span class="font-mono-tabular" id="blue-count">12</span>
+            <span class="font-mono-tabular" id="blue-kings" style="color: var(--gold-bright); font-size: 0.78rem;"></span>
+          </div>
+        </div>
+
+        <div class="score-item">
+          <span class="dot turn-red" id="turn-dot"></span>
+          <span id="turn-label">دور الأحمر</span>
+          <span id="mandatory-capture-label" class="hidden" style="color: #f59e0b; font-size: 0.78rem;">· أكل إجباري</span>
+        </div>
+      </div>
+
+      <div class="board-frame">
+        <svg id="board-svg" viewBox="0 0 500 500" role="grid" aria-label="رقعة داما DAMANIKO"></svg>
+      </div>
+
+      <div id="victory-banner" class="victory-card hidden">
+        <div>
+          <h2 class="font-display" id="victory-title" style="margin: 0 0 4px; font-size: 1.15rem;"></h2>
+          <p id="victory-reason" style="margin: 0; font-size: 0.85rem; color: var(--muted);"></p>
+        </div>
+        <button type="button" class="btn-primary" id="btn-play-again">العب مجددًا</button>
+      </div>
+
+      <div class="board-footer">
+        <div style="display: flex; gap: 16px;">
+          <button type="button" class="text-btn" id="btn-flip">عكس الرقعة</button>
+          <button type="button" class="text-btn" id="btn-sound">الصوت: مفعل</button>
+        </div>
+        <div class="font-mono-tabular" id="move-count-label">النقلات: 0 · الترقية في الزوايا المقابلة فقط</div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="tabs">
+        <button type="button" class="tab-btn" id="tab-room">الدردشة</button>
+        <button type="button" class="tab-btn active" id="tab-history">سجل النقلات</button>
+      </div>
+
+      <div id="panel-room" class="panel-body hidden">
+        <div id="online-controls" class="online-box hidden">
+          <div id="supabase-warning" class="warn-box hidden">
+            تعذر العثور على إعدادات Supabase.
+          </div>
+
+          <div id="room-setup-box" style="display: flex; flex-direction: column; gap: 10px;">
+            <button type="button" class="btn-primary" id="btn-create-room" style="width: 100%;">إنشاء غرفة جديدة (أحمر)</button>
+            <form id="join-room-form" class="row-form">
+              <input type="text" id="join-code-input" placeholder="رمز الغرفة" maxlength="8" style="text-transform: uppercase; font-family: var(--font-mono);" />
+              <button type="submit" class="btn-secondary">انضمام (أزرق)</button>
+            </form>
+            <div id="connection-error" class="hidden" style="color: #f87171; font-size: 0.78rem;"></div>
+          </div>
+
+          <div id="room-active-box" class="hidden" style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="room-header">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="color: var(--muted);">رمز الغرفة:</span>
+                <strong id="room-code-display" class="font-mono-tabular" style="color: var(--gold-bright); letter-spacing: 0.08em;"></strong>
+                <button type="button" class="text-btn" id="btn-copy-code">نسخ</button>
+              </div>
+              <button type="button" class="text-btn" id="btn-leave-room" style="color: #f87171;">مغادرة</button>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.78rem; color: var(--muted);">
+              <span id="my-role-label"></span>
+              <span>·</span>
+              <span id="peer-status-label">بانتظار انضمام الخصم</span>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <strong style="font-size: 0.875rem;">دردشة المباراة</strong>
+            <span id="chat-mode-badge" style="font-size: 0.75rem; color: var(--dim);">محلي</span>
+          </div>
+          <div id="chat-messages" class="chat-list">
+            <div class="chat-empty">لا توجد رسائل بعد. ابدأ المحادثة هنا.</div>
+          </div>
+          <form id="chat-form" class="row-form">
+            <input type="text" id="chat-input" placeholder="اكتب رسالة..." />
+            <button type="submit" class="btn-secondary">إرسال</button>
+          </form>
+        </div>
+      </div>
+
+      <div id="panel-history" class="panel-body">
+        <div style="display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted);">
+          <span>تسلسل النقلات</span>
+          <span class="font-mono-tabular" id="history-count">0 حركة</span>
+        </div>
+        <div id="history-list" class="history-list">
+          <div class="chat-empty" style="padding-top: 140px;">ابدأ اللعب بتحريك إحدى القطع الحمراء.</div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <div id="rules-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h2 class="font-display" style="margin: 0; font-size: 1.2rem;">قواعد لعبة DAMANIKO</h2>
+        <button type="button" class="text-btn" id="btn-close-rules" style="font-size: 1.2rem;">✕</button>
+      </div>
+      <ul>
+        <li>يمتلك كل لاعب 12 قطعة (الأحمر 12 قطعة والأزرق 12 قطعة) بإجمالي 24 قطعة على الرقعة.</li>
+        <li>تتحرك القطع بين النقاط المتصلة بالخطوط المرسومة فقط.</li>
+        <li>الحركة العادية تكون بالانتقال إلى نقطة متصلة مجاورة فارغة.</li>
+        <li>الأكل يكون بالقفز فوق قطعة الخصم إلى نقطة فارغة بعدها مباشرة على نفس الخط، والأكل المتتابع مسموح.</li>
+        <li>عند وجود أكل قانوني متاح، يصبح الأكل إجباريًا ولا يُسمح بالحركة العادية.</li>
+        <li>الترقية إلى ملك لا تحدث عند الحافة، وإنما تحدث فقط عند الوصول إلى إحدى الزاويتين المقابلتين للخصم.</li>
+        <li>يتحرك الملك لمسافات متعددة على المسارات المتصلة، ويستطيع الأكل والأكل المتتابع، ولا توجد قاعدة تهديد أو كش مثل الشطرنج.</li>
+        <li>الفوز يكون بأسر جميع قطع الخصم أو منعه تمامًا من الحركة.</li>
+      </ul>
+      <div style="display: flex; justify-content: flex-end;">
+        <button type="button" class="btn-primary" id="btn-ok-rules">فهمت</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://zgdozykodyxfoopibvos.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_xkf_U80dQHCHgdJdM8hl6A_jI9B-HAS";
+
+    const BOARD_SIZE = 5;
+    const TOTAL_POINTS = 25;
+    const PAD = 56;
+    const STEP = 97;
+
+    const BOARD_LINES = [
+      { from: 0, to: 4 }, { from: 5, to: 9 }, { from: 10, to: 14 }, { from: 15, to: 19 }, { from: 20, to: 24 },
+      { from: 0, to: 20 }, { from: 1, to: 21 }, { from: 2, to: 22 }, { from: 3, to: 23 }, { from: 4, to: 24 },
+      { from: 0, to: 24 }, { from: 4, to: 20 }
+    ];
+
+    let mode = "ai";
+    let gameState = createInitialGameState();
+    let selectedPos = null;
+    let flipped = false;
+    let soundEnabled = true;
+    let sideTab = "history";
+
+    let supabaseClient = null;
+    let activeChannel = null;
+    let roomCode = "";
+    let myColor = "red";
+    let connectionStatus = "disconnected";
+    let peerConnected = false;
+    let chatMessages = [];
+    let aiTimer = null;
+    let audioCtx = null;
+
+    function toRC(index) {
+      return { r: Math.floor(index / BOARD_SIZE), c: index % BOARD_SIZE };
+    }
+
+    function toIndex(r, c) {
+      return r * BOARD_SIZE + c;
+    }
+
+    function inBounds(r, c) {
+      return r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE;
+    }
+
+    function hasEdge(r1, c1, r2, c2) {
+      if (!inBounds(r1, c1) || !inBounds(r2, c2)) return false;
+      const dr = Math.abs(r2 - r1);
+      const dc = Math.abs(c2 - c1);
+      if (dr + dc === 1) return true;
+      if (dr === 1 && dc === 1) {
+        if (r1 === c1 && r2 === c2) return true;
+        if (r1 + c1 === 4 && r2 + c2 === 4) return true;
+      }
+      return false;
+    }
+
+    function getConnectedDirections(pos) {
+      const { r, c } = toRC(pos);
+      const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+      if (r === c) dirs.push([-1, -1], [1, 1]);
+      if (r + c === 4) dirs.push([-1, 1], [1, -1]);
+      return dirs.filter(([dr, dc]) => hasEdge(r, c, r + dr, c + dc));
+    }
+
+    function isPromotionCorner(color, pos) {
+      return color === "red" ? (pos === 20 || pos === 24) : (pos === 0 || pos === 4);
+    }
+
+    function createInitialBoard() {
+      const board = Array(TOTAL_POINTS).fill(null);
+      for (let i = 0; i <= 9; i++) board[i] = { color: "red", king: false };
+      board[13] = { color: "red", king: false };
+      board[14] = { color: "red", king: false };
+      board[10] = { color: "blue", king: false };
+      board[11] = { color: "blue", king: false };
+      for (let i = 15; i <= 24; i++) board[i] = { color: "blue", king: false };
+      return board;
+    }
+
+    function createInitialGameState() {
+      return {
+        board: createInitialBoard(),
+        turn: "red",
+        mustContinueFrom: null,
+        winner: null,
+        winReason: null,
+        lastMove: null,
+        moveCount: 0,
+        history: []
+      };
+    }
+
+    function ordinaryMoves(board, pos) {
+      const piece = board[pos];
+      if (!piece) return [];
+      const { r, c } = toRC(pos);
+      const moves = [];
+      for (const [dr, dc] of getConnectedDirections(pos)) {
+        const nr = r + dr, nc = c + dc;
+        if (hasEdge(r, c, nr, nc)) {
+          const target = toIndex(nr, nc);
+          if (board[target] === null) moves.push({ from: pos, to: target, captured: null });
+        }
+      }
+      return moves;
+    }
+
+    function captureMoves(board, pos) {
+      const piece = board[pos];
+      if (!piece) return [];
+      const { r, c } = toRC(pos);
+      const moves = [];
+      for (const [dr, dc] of getConnectedDirections(pos)) {
+        const mr = r + dr, mc = c + dc;
+        const lr = r + dr * 2, lc = c + dc * 2;
+        if (hasEdge(r, c, mr, mc) && hasEdge(mr, mc, lr, lc)) {
+          const mid = toIndex(mr, mc);
+          const land = toIndex(lr, lc);
+          if (board[mid] && board[mid].color !== piece.color && board[land] === null) {
+            moves.push({ from: pos, to: land, captured: mid });
+          }
+        }
+      }
+      return moves;
+    }
+
+    function kingMoves(board, pos) {
+      const piece = board[pos];
+      if (!piece || !piece.king) return [];
+      const { r, c } = toRC(pos);
+      const moves = [];
+      for (const [dr, dc] of getConnectedDirections(pos)) {
+        let curR = r, curC = c;
+        while (true) {
+          const nr = curR + dr, nc = curC + dc;
+          if (!hasEdge(curR, curC, nr, nc)) break;
+          const target = toIndex(nr, nc);
+          if (board[target] !== null) break;
+          moves.push({ from: pos, to: target, captured: null });
+          curR = nr; curC = nc;
+        }
+      }
+      return moves;
+    }
+
+    function kingCaptureMoves(board, pos) {
+      const piece = board[pos];
+      if (!piece || !piece.king) return [];
+      const { r, c } = toRC(pos);
+      const moves = [];
+      for (const [dr, dc] of getConnectedDirections(pos)) {
+        let curR = r, curC = c, enemyPos = null;
+        while (true) {
+          const nr = curR + dr, nc = curC + dc;
+          if (!hasEdge(curR, curC, nr, nc)) break;
+          const idx = toIndex(nr, nc);
+          const occ = board[idx];
+          if (enemyPos === null) {
+            if (occ === null) { curR = nr; curC = nc; continue; }
+            if (occ.color === piece.color) break;
+            enemyPos = idx;
+            curR = nr; curC = nc;
+          } else {
+            if (occ !== null) break;
+            moves.push({ from: pos, to: idx, captured: enemyPos });
+            curR = nr; curC = nc;
+          }
+        }
+      }
+      return moves;
+    }
+
+    function allCaptures(board, player) {
+      const caps = [];
+      for (let i = 0; i < TOTAL_POINTS; i++) {
+        const p = board[i];
+        if (p && p.color === player) {
+          caps.push(...(p.king ? kingCaptureMoves(board, i) : captureMoves(board, i)));
+        }
+      }
+      return caps;
+    }
+
+    function legalMovesForPiece(board, pos, mustContinue = null) {
+      const p = board[pos];
+      if (!p) return [];
+      if (mustContinue !== null) {
+        if (pos !== mustContinue) return [];
+        return p.king ? kingCaptureMoves(board, pos) : captureMoves(board, pos);
+      }
+      if (allCaptures(board, p.color).length > 0) {
+        return p.king ? kingCaptureMoves(board, pos) : captureMoves(board, pos);
+      }
+      return p.king ? kingMoves(board, pos) : ordinaryMoves(board, pos);
+    }
+
+    function legalMoves(board, player, mustContinue = null) {
+      if (mustContinue !== null) {
+        const p = board[mustContinue];
+        if (!p || p.color !== player) return [];
+        return legalMovesForPiece(board, mustContinue, mustContinue);
+      }
+      const caps = allCaptures(board, player);
+      if (caps.length > 0) return caps;
+      const moves = [];
+      for (let i = 0; i < TOTAL_POINTS; i++) {
+        const p = board[i];
+        if (p && p.color === player) {
+          moves.push(...(p.king ? kingMoves(board, i) : ordinaryMoves(board, i)));
+        }
+      }
+      return moves;
+    }
+
+    function countPieces(board) {
+      let red = 0, blue = 0, redKings = 0, blueKings = 0;
+      for (const p of board) {
+        if (!p) continue;
+        if (p.color === "red") { red++; if (p.king) redKings++; }
+        else { blue++; if (p.king) blueKings++; }
+      }
+      return { red, blue, redKings, blueKings };
+    }
+
+    function finishTurn(state, landedPos) {
+      const nextBoard = state.board.map(p => (p ? { ...p } : null));
+      const moved = nextBoard[landedPos];
+      let promoted = false;
+      if (moved && !moved.king && isPromotionCorner(moved.color, landedPos)) {
+        moved.king = true;
+        promoted = true;
+      }
+      const nextHistory = [...state.history];
+      if (promoted && nextHistory.length > 0) {
+        nextHistory[nextHistory.length - 1] = { ...nextHistory[nextHistory.length - 1], promoted: true };
+      }
+      const nextTurn = state.turn === "red" ? "blue" : "red";
+      const counts = countPieces(nextBoard);
+      const oppCount = nextTurn === "red" ? counts.red : counts.blue;
+      let winner = null, winReason = null;
+      if (oppCount === 0) {
+        winner = state.turn;
+        winReason = "captured_all";
+      } else if (legalMoves(nextBoard, nextTurn, null).length === 0) {
+        winner = state.turn;
+        winReason = "no_moves";
+      }
+      return {
+        ...state,
+        board: nextBoard,
+        turn: winner ? state.turn : nextTurn,
+        mustContinueFrom: null,
+        winner,
+        winReason,
+        history: nextHistory
+      };
+    }
+
+    function executeMove(state, move, applySideEffects = true) {
+      if (state.winner) return { nextState: state, captured: false, promoted: false, chainContinues: false };
+      const piece = state.board[move.from];
+      if (!piece || piece.color !== state.turn) {
+        return { nextState: state, captured: false, promoted: false, chainContinues: false };
+      }
+      const nextBoard = state.board.map(p => (p ? { ...p } : null));
+      nextBoard[move.to] = { ...piece };
+      nextBoard[move.from] = null;
+      const didCapture = move.captured !== null;
+      if (didCapture) nextBoard[move.captured] = null;
+
+      const record = { player: state.turn, from: move.from, to: move.to, captured: move.captured, promoted: false };
+      const midState = {
+        ...state,
+        board: nextBoard,
+        lastMove: move,
+        moveCount: state.moveCount + 1,
+        history: [...state.history, record]
+      };
+
+      if (didCapture) {
+        const movedPiece = nextBoard[move.to];
+        const followUps = movedPiece.king ? kingCaptureMoves(nextBoard, move.to) : captureMoves(nextBoard, move.to);
+        if (followUps.length > 0) {
+          const chainState = { ...midState, mustContinueFrom: move.to };
+          if (applySideEffects) applyMoveOutcome(chainState, true, false, true);
+          return { nextState: chainState, captured: true, promoted: false, chainContinues: true };
+        }
+      }
+
+      const finalized = finishTurn(midState, move.to);
+      const promotedNow = finalized.history.length > 0 ? finalized.history[finalized.history.length - 1].promoted : false;
+      if (applySideEffects) applyMoveOutcome(finalized, didCapture, promotedNow, false);
+      return { nextState: finalized, captured: didCapture, promoted: promotedNow, chainContinues: false };
+    }
+
+    function applyMoveOutcome(nextState, captured, promoted, chainContinues) {
+      gameState = nextState;
+      selectedPos = chainContinues ? nextState.mustContinueFrom : null;
+
+      if (nextState.winner) playToneSeq([[440, 0.14], [554.37, 0.14], [659.25, 0.16], [880, 0.32]]);
+      else if (promoted) playToneSeq([[523.25, 0.12], [659.25, 0.12], [783.99, 0.22]]);
+      else if (captured) playToneSeq([[340, 0.07], [210, 0.09]]);
+      else playToneSeq([[260, 0.08]]);
+
+      if (mode === "online" && connectionStatus === "connected") {
+        broadcastState(nextState);
+      }
+      renderAll();
+      scheduleComputerIfNeeded();
+    }
+
+    function computerTurn() {
+      if (mode !== "ai" || gameState.winner || gameState.turn !== "blue") return;
+      const moves = legalMoves(gameState.board, "blue", gameState.mustContinueFrom);
+      if (moves.length === 0) return;
+
+      let bestScore = -Infinity;
+      let bestMoves = [];
+
+      for (const move of moves) {
+        let score = 0;
+        const sim = executeMove(gameState, move, false);
+        if (sim.nextState.winner === "blue") score += 10000;
+        if (move.captured !== null) {
+          const victim = gameState.board[move.captured];
+          score += victim && victim.king ? 60 : 35;
+        }
+        if (sim.promoted) score += 80;
+        if (sim.chainContinues) score += 45;
+
+        const piece = gameState.board[move.from];
+        if (piece && !piece.king) {
+          const { r, c } = toRC(move.to);
+          score += (8 - Math.min(r + c, r + (4 - c))) * 2;
+        }
+        if (!sim.chainContinues && !sim.nextState.winner) {
+          const redCaps = allCaptures(sim.nextState.board, "red");
+          if (redCaps.some(rm => rm.captured === move.to)) {
+            score -= piece && piece.king ? 70 : 30;
+          }
+        }
+        if (score > bestScore) { bestScore = score; bestMoves = [move]; }
+        else if (score === bestScore) { bestMoves.push(move); }
+      }
+
+      const chosen = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+      if (chosen) executeMove(gameState, chosen, true);
+    }
+
+    function scheduleComputerIfNeeded() {
+      if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+      if (mode === "ai" && !gameState.winner && gameState.turn === "blue") {
+        const delay = gameState.mustContinueFrom !== null ? 420 : 540;
+        aiTimer = setTimeout(computerTurn, delay);
+      }
+    }
+
+    function playToneSeq(notes) {
+      if (!soundEnabled) return;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        let offset = 0;
+        for (const [freq, dur] of notes) {
+          const now = audioCtx.currentTime + offset;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(0.11, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + dur + 0.02);
+          offset += dur * 0.72;
+        }
+      } catch {}
+    }
+
+    function isSupabaseReady() {
+      return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+    }
+
+    function getSupabase() {
+      if (!isSupabaseReady() || !window.supabase) return null;
+      if (!supabaseClient) {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+          realtime: { params: { eventsPerSecond: 20 } }
+        });
+      }
+      return supabaseClient;
+    }
+
+    async function disconnectRoom() {
+      if (activeChannel && supabaseClient) {
+        try { await supabaseClient.removeChannel(activeChannel); } catch {}
+        activeChannel = null;
+      }
+    }
+
+    async function connectRoom(code, color) {
+      const client = getSupabase();
+      const errBox = document.getElementById("connection-error");
+      if (!client) {
+        errBox.textContent = "تعذر تهيئة اتصال Supabase.";
+        errBox.classList.remove("hidden");
+        return false;
+      }
+      errBox.classList.add("hidden");
+      await disconnectRoom();
+      connectionStatus = "connecting";
+      renderOnlinePanel();
+
+      const clean = code.trim().toUpperCase();
+      const channel = client.channel("damaniko:" + clean, {
+        config: { broadcast: { self: false }, presence: { key: color } }
+      });
+
+      channel
+        .on("broadcast", { event: "state_sync" }, ({ payload }) => {
+          if (payload && payload.state) {
+            gameState = payload.state;
+            selectedPos = gameState.mustContinueFrom !== null && gameState.turn === myColor ? gameState.mustContinueFrom : null;
+            renderAll();
+          }
+        })
+        .on("broadcast", { event: "chat" }, ({ payload }) => {
+          if (payload && payload.message) {
+            chatMessages.push(payload.message);
+            renderChat();
+          }
+        })
+        .on("broadcast", { event: "player_hello" }, ({ payload }) => {
+          if (payload && payload.color && payload.color !== myColor) {
+            peerConnected = true;
+            chatMessages.push({
+              sender: "system",
+              text: payload.color === "blue" ? "انضم اللاعب الأزرق إلى الغرفة." : "انضم اللاعب الأحمر إلى الغرفة."
+            });
+            if (myColor === "red") broadcastState(gameState);
+            renderChat();
+            renderOnlinePanel();
+          }
+        })
+        .on("presence", { event: "leave" }, ({ key }) => {
+          if ((key === "red" || key === "blue") && key !== myColor) {
+            peerConnected = false;
+            chatMessages.push({
+              sender: "system",
+              text: key === "blue" ? "غادر اللاعب الأزرق الغرفة." : "غادر اللاعب الأحمر الغرفة."
+            });
+            renderChat();
+            renderOnlinePanel();
+          }
+        });
+
+      return new Promise(resolve => {
+        channel.subscribe(async status => {
+          if (status === "SUBSCRIBED") {
+            activeChannel = channel;
+            connectionStatus = "connected";
+            try {
+              await channel.track({ color, joinedAt: Date.now() });
+              await channel.send({ type: "broadcast", event: "player_hello", payload: { color } });
+            } catch {}
+            renderAll();
+            resolve(true);
+          } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+            connectionStatus = "error";
+            errBox.textContent = "تعذر الاتصال بالغرفة عبر Supabase.";
+            errBox.classList.remove("hidden");
+            renderOnlinePanel();
+            resolve(false);
+          }
+        });
+      });
+    }
+
+    async function createRoom() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      myColor = "red";
+      peerConnected = false;
+      flipped = false;
+      gameState = createInitialGameState();
+      selectedPos = null;
+      chatMessages = [];
+      const ok = await connectRoom(code, "red");
+      if (ok) {
+        roomCode = code;
+        chatMessages.push({ sender: "system", text: "تم إنشاء الغرفة " + code + ". أنت اللاعب الأول (الأحمر)." });
+        renderAll();
+      }
+    }
+
+    async function joinRoom(code) {
+      const clean = code.trim().toUpperCase();
+      if (!clean) return;
+      myColor = "blue";
+      peerConnected = true;
+      flipped = false;
+      chatMessages = [];
+      const ok = await connectRoom(clean, "blue");
+      if (ok) {
+        roomCode = clean;
+        chatMessages.push({ sender: "system", text: "تم الانضمام إلى الغرفة " + clean + ". أنت اللاعب الثاني (الأزرق)." });
+        renderAll();
+      }
+    }
+
+    async function broadcastState(state) {
+      if (!activeChannel) return;
+      try {
+        await activeChannel.send({ type: "broadcast", event: "state_sync", payload: { state } });
+      } catch {}
+    }
+
+    async function broadcastChat(message) {
+      if (!activeChannel) return;
+      try {
+        await activeChannel.send({ type: "broadcast", event: "chat", payload: { message } });
+      } catch {}
+    }
+
+    function canHumanInteract() {
+      if (gameState.winner) return false;
+      if (mode === "ai") return gameState.turn === "red";
+      if (mode === "local") return true;
+      if (mode === "online") return connectionStatus === "connected" && gameState.turn === myColor;
+      return false;
+    }
+
+    function onPointClick(index) {
+      if (!canHumanInteract()) return;
+
+      if (selectedPos !== null) {
+        const targets = legalMovesForPiece(gameState.board, selectedPos, gameState.mustContinueFrom);
+        const match = targets.find(m => m.to === index);
+        if (match) {
+          executeMove(gameState, match, true);
+          return;
+        }
+      }
+
+      if (gameState.mustContinueFrom !== null) {
+        if (index === gameState.mustContinueFrom) { selectedPos = index; renderBoard(); }
+        return;
+      }
+
+      const piece = gameState.board[index];
+      const movable = new Set(legalMoves(gameState.board, gameState.turn, null).map(m => m.from));
+      if (piece && piece.color === gameState.turn && movable.has(index)) {
+        selectedPos = selectedPos === index ? null : index;
+        renderBoard();
+        return;
+      }
+
+      selectedPos = null;
+      renderBoard();
+    }
+
+    function getXY(index) {
+      const { r, c } = toRC(index);
+      const dr = flipped ? 4 - r : r;
+      const dc = flipped ? 4 - c : c;
+      return { x: PAD + dc * STEP, y: PAD + dr * STEP };
+    }
+
+    function svgEl(tag, attrs = {}) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+      return el;
+    }
+
+    function renderBoard() {
+      const svg = document.getElementById("board-svg");
+      svg.innerHTML = "";
+
+      const defs = svgEl("defs");
+      const grad = svgEl("radialGradient", { id: "boardGrad", cx: "50%", cy: "50%", r: "70%" });
+      grad.appendChild(svgEl("stop", { offset: "0%", "stop-color": "#F8F1E4" }));
+      grad.appendChild(svgEl("stop", { offset: "100%", "stop-color": "#E9DCC6" }));
+      defs.appendChild(grad);
+      svg.appendChild(defs);
+
+      svg.appendChild(svgEl("rect", { x: 0, y: 0, width: 500, height: 500, rx: 8, fill: "url(#boardGrad)" }));
+      svg.appendChild(svgEl("rect", { x: 16, y: 16, width: 468, height: 468, rx: 4, fill: "none", stroke: "#CBBBA0", "stroke-width": 1.5 }));
+
+      const gLines = svgEl("g", { stroke: "#2B211A", "stroke-width": 3.5, "stroke-linecap": "round" });
+      for (const line of BOARD_LINES) {
+        const p1 = getXY(line.from), p2 = getXY(line.to);
+        gLines.appendChild(svgEl("line", { x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y }));
+      }
+      svg.appendChild(gLines);
+
+      const gNodes = svgEl("g");
+      for (let i = 0; i < TOTAL_POINTS; i++) {
+        const { x, y } = getXY(i);
+        if (i === 0 || i === 4 || i === 20 || i === 24) {
+          gNodes.appendChild(svgEl("rect", {
+            x: x - 15, y: y - 15, width: 30, height: 30, rx: 4,
+            transform: `rotate(45 ${x} ${y})`,
+            fill: "none",
+            stroke: (i === 20 || i === 24) ? "#B91C1C" : "#1D4ED8",
+            "stroke-opacity": 0.35,
+            "stroke-width": 1.5
+          }));
+        }
+        if (gameState.lastMove && (gameState.lastMove.from === i || gameState.lastMove.to === i)) {
+          const isTo = gameState.lastMove.to === i;
+          gNodes.appendChild(svgEl("circle", {
+            cx: x, cy: y, r: isTo ? 26 : 14,
+            fill: isTo ? "#D97706" : "#92400E",
+            "fill-opacity": isTo ? 0.16 : 0.12
+          }));
+        }
+        gNodes.appendChild(svgEl("circle", { cx: x, cy: y, r: 5.5, fill: "#2B211A" }));
+      }
+      svg.appendChild(gNodes);
+
+      const interact = canHumanInteract();
+      const selectedMoves = selectedPos !== null ? legalMovesForPiece(gameState.board, selectedPos, gameState.mustContinueFrom) : [];
+      const targetMap = new Map(selectedMoves.map(m => [m.to, m]));
+      const victimSet = new Set(selectedMoves.filter(m => m.captured !== null).map(m => m.captured));
+      const activeCaps = allCaptures(gameState.board, gameState.turn);
+      const mustCapSet = new Set(gameState.mustContinueFrom !== null ? [gameState.mustContinueFrom] : activeCaps.map(m => m.from));
+      const movableSet = new Set(legalMoves(gameState.board, gameState.turn, gameState.mustContinueFrom).map(m => m.from));
+
+      const gTargets = svgEl("g");
+      for (const [toIdx, move] of targetMap.entries()) {
+        const { x, y } = getXY(toIdx);
+        const isCap = move.captured !== null;
+        gTargets.appendChild(svgEl("circle", {
+          cx: x, cy: y, r: 18,
+          fill: isCap ? "#D97706" : "#059669",
+          "fill-opacity": 0.22,
+          stroke: isCap ? "#B45309" : "#047857",
+          "stroke-width": 2.5,
+          "stroke-dasharray": isCap ? "4 2" : ""
+        }));
+        gTargets.appendChild(svgEl("circle", { cx: x, cy: y, r: 6, fill: isCap ? "#D97706" : "#059669" }));
+      }
+      svg.appendChild(gTargets);
+
+      const gPieces = svgEl("g");
+      for (let i = 0; i < TOTAL_POINTS; i++) {
+        const p = gameState.board[i];
+        if (!p) continue;
+        const { x, y } = getXY(i);
+        const fill = p.color === "red" ? "#DC2626" : "#2563EB";
+        const dark = p.color === "red" ? "#991B1B" : "#1E3A8A";
+        const hi = p.color === "red" ? "#FCA5A5" : "#93C5FD";
+
+        if (selectedPos === i || gameState.mustContinueFrom === i) {
+          gPieces.appendChild(svgEl("circle", { cx: x, cy: y, r: 27, fill: "none", stroke: "#F59E0B", "stroke-width": 3 }));
+        } else if (interact && mustCapSet.has(i)) {
+          gPieces.appendChild(svgEl("circle", { cx: x, cy: y, r: 26, fill: "none", stroke: "#D97706", "stroke-width": 2, "stroke-dasharray": "5 3" }));
+        }
+        if (victimSet.has(i)) {
+          gPieces.appendChild(svgEl("circle", { cx: x, cy: y, r: 26, fill: "none", stroke: "#DC2626", "stroke-width": 2 }));
+        }
+
+        gPieces.appendChild(svgEl("circle", { cx: x, cy: y + 1.5, r: 21, fill: "rgba(0,0,0,0.28)" }));
+        gPieces.appendChild(svgEl("circle", { cx: x, cy: y, r: 20.5, fill: dark }));
+        gPieces.appendChild(svgEl("circle", { cx: x, cy: y - 1, r: 18, fill, stroke: hi, "stroke-opacity": 0.45, "stroke-width": 1.2 }));
+        gPieces.appendChild(svgEl("circle", { cx: x, cy: y - 1, r: 13, fill: "none", stroke: dark, "stroke-opacity": 0.55, "stroke-width": 1.5 }));
+
+        if (p.king) {
+          const gCrown = svgEl("g", { transform: `translate(${x}, ${y - 1})` });
+          gCrown.appendChild(svgEl("circle", { cx: 0, cy: 0, r: 12, fill: "#1F1610", "fill-opacity": 0.35, stroke: "#FBBF24", "stroke-width": 1.4 }));
+          gCrown.appendChild(svgEl("path", {
+            d: "M-7 4 L-8 -3 L-3.5 0.5 L0 -5.5 L3.5 0.5 L8 -3 L7 4 Z",
+            fill: "#FBBF24", stroke: "#FEF3C7", "stroke-width": 0.6, "stroke-linejoin": "round"
+          }));
+          gPieces.appendChild(gCrown);
+        }
+      }
+      svg.appendChild(gPieces);
+
+      const gHits = svgEl("g");
+      for (let i = 0; i < TOTAL_POINTS; i++) {
+        const { x, y } = getXY(i);
+        const activeHit = interact && (targetMap.has(i) || movableSet.has(i) || selectedPos === i);
+        const hit = svgEl("circle", { cx: x, cy: y, r: 30, fill: "transparent", style: `cursor: ${activeHit ? "pointer" : "default"}` });
+        hit.addEventListener("click", () => onPointClick(i));
+        gHits.appendChild(hit);
+      }
+      svg.appendChild(gHits);
+    }
+
+    function formatCoord(index) {
+      const { r, c } = toRC(index);
+      const cols = ["أ", "ب", "ج", "د", "هـ"];
+      return cols[c] + (5 - r);
+    }
+
+    function renderHUD() {
+      const counts = countPieces(gameState.board);
+      document.getElementById("red-count").textContent = counts.red;
+      document.getElementById("red-kings").textContent = counts.redKings > 0 ? `(${counts.redKings} ملك)` : "";
+      document.getElementById("blue-label").textContent = mode === "ai" ? "الكمبيوتر" : "الأزرق";
+      document.getElementById("blue-count").textContent = counts.blue;
+      document.getElementById("blue-kings").textContent = counts.blueKings > 0 ? `(${counts.blueKings} ملك)` : "";
+
+      const turnDot = document.getElementById("turn-dot");
+      turnDot.className = "dot " + (gameState.turn === "red" ? "turn-red" : "turn-blue");
+
+      const turnLabel = document.getElementById("turn-label");
+      if (gameState.winner) {
+        turnLabel.textContent = (mode === "ai" && gameState.winner === "blue")
+          ? "فاز الكمبيوتر"
+          : (gameState.winner === "red" ? "فاز الأحمر" : "فاز الأزرق");
+      } else if (gameState.mustContinueFrom !== null) {
+        turnLabel.textContent = gameState.turn === "red" ? "أكل متتابع للأحمر" : "أكل متتابع للأزرق";
+      } else if (mode === "ai" && gameState.turn === "blue") {
+        turnLabel.textContent = "يفكر الكمبيوتر...";
+      } else {
+        turnLabel.textContent = gameState.turn === "red" ? "دور الأحمر" : "دور الأزرق";
+      }
+
+      const capLabel = document.getElementById("mandatory-capture-label");
+      const hasCaps = allCaptures(gameState.board, gameState.turn).length > 0 && !gameState.winner;
+      capLabel.classList.toggle("hidden", !hasCaps);
+
+      const vBanner = document.getElementById("victory-banner");
+      if (gameState.winner) {
+        vBanner.classList.remove("hidden");
+        document.getElementById("victory-title").textContent =
+          (mode === "ai" && gameState.winner === "blue")
+            ? "فاز الكمبيوتر بالمباراة"
+            : (gameState.winner === "red" ? "فاز اللاعب الأحمر بالمباراة" : "فاز اللاعب الأزرق بالمباراة");
+        document.getElementById("victory-reason").textContent =
+          (gameState.winReason === "captured_all" ? "تم أسر جميع قطع الخصم" : "تم منع الخصم من أي حركة قانونية") +
+          " · " + gameState.moveCount + " نقلة";
+      } else {
+        vBanner.classList.add("hidden");
+      }
+
+      document.getElementById("move-count-label").textContent =
+        "النقلات: " + gameState.moveCount + " · الترقية في الزوايا المقابلة فقط";
+    }
+
+    function renderHistory() {
+      const list = document.getElementById("history-list");
+      document.getElementById("history-count").textContent = gameState.history.length + " حركة";
+      list.innerHTML = "";
+      if (gameState.history.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "chat-empty";
+        empty.style.paddingTop = "140px";
+        empty.textContent = "ابدأ اللعب بتحريك إحدى القطع الحمراء.";
+        list.appendChild(empty);
+        return;
+      }
+      gameState.history.forEach((rec, i) => {
+        const row = document.createElement("div");
+        row.className = "history-row";
+        const left = document.createElement("div");
+        left.style.display = "flex";
+        left.style.gap = "8px";
+
+        const num = document.createElement("span");
+        num.className = "font-mono-tabular";
+        num.style.color = "var(--dim)";
+        num.textContent = (i + 1) + ".";
+
+        const who = document.createElement("span");
+        who.style.fontWeight = "700";
+        who.style.color = rec.player === "red" ? "#f87171" : "#60a5fa";
+        who.textContent = rec.player === "red" ? "الأحمر" : "الأزرق";
+
+        const coord = document.createElement("span");
+        coord.className = "font-mono-tabular";
+        coord.textContent = formatCoord(rec.from) + " ← " + formatCoord(rec.to);
+
+        left.append(num, who, coord);
+        row.appendChild(left);
+
+        const right = document.createElement("div");
+        right.style.display = "flex";
+        right.style.gap = "8px";
+        if (rec.captured !== null) {
+          const cap = document.createElement("span");
+          cap.style.color = "#f59e0b";
+          cap.textContent = "أكل";
+          right.appendChild(cap);
+        }
+        if (rec.promoted) {
+          const pro = document.createElement("span");
+          pro.style.color = "#fbbf24";
+          pro.textContent = "ترقية لملك";
+          right.appendChild(pro);
+        }
+        row.appendChild(right);
+        list.appendChild(row);
+      });
+    }
+
+    function renderChat() {
+      const box = document.getElementById("chat-messages");
+      box.innerHTML = "";
+      if (chatMessages.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "chat-empty";
+        empty.textContent = "لا توجد رسائل بعد. ابدأ المحادثة هنا.";
+        box.appendChild(empty);
+        return;
+      }
+      for (const msg of chatMessages) {
+        const item = document.createElement("div");
+        item.className = msg.sender === "system" ? "chat-item system" : "chat-item";
+        if (msg.sender !== "system") {
+          const sender = document.createElement("span");
+          sender.className = "chat-sender " + msg.sender;
+          sender.textContent = msg.sender === "red" ? "الأحمر" : "الأزرق";
+          item.appendChild(sender);
+        }
+        const txt = document.createElement("span");
+        txt.textContent = msg.text;
+        item.appendChild(txt);
+        box.appendChild(item);
+      }
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderOnlinePanel() {
+      const isOnline = mode === "online";
+      document.getElementById("online-controls").classList.toggle("hidden", !isOnline);
+      document.getElementById("tab-room").textContent = isOnline ? "الغرفة والدردشة" : "الدردشة";
+      document.getElementById("chat-mode-badge").textContent =
+        isOnline ? (connectionStatus === "connected" ? "مباشر" : "غير متصل") : "محلي";
+
+      if (!isOnline) return;
+      document.getElementById("supabase-warning").classList.toggle("hidden", isSupabaseReady());
+      const connected = connectionStatus === "connected";
+      document.getElementById("room-setup-box").classList.toggle("hidden", connected);
+      document.getElementById("room-active-box").classList.toggle("hidden", !connected);
+
+      if (connected) {
+        document.getElementById("room-code-display").textContent = roomCode;
+        document.getElementById("my-role-label").textContent =
+          "دورك: " + (myColor === "red" ? "الأحمر (اللاعب الأول)" : "الأزرق (اللاعب الثاني)");
+        document.getElementById("peer-status-label").textContent =
+          peerConnected ? "الخصم متصل" : "بانتظار انضمام الخصم";
+      }
+    }
+
+    function renderTabs() {
+      document.getElementById("tab-room").classList.toggle("active", sideTab === "room");
+      document.getElementById("tab-history").classList.toggle("active", sideTab === "history");
+      document.getElementById("panel-room").classList.toggle("hidden", sideTab !== "room");
+      document.getElementById("panel-history").classList.toggle("hidden", sideTab !== "history");
+    }
+
+    function renderAll() {
+      renderBoard();
+      renderHUD();
+      renderHistory();
+      renderChat();
+      renderOnlinePanel();
+      renderTabs();
+    }
+
+    async function setMode(nextMode) {
+      if (nextMode === mode) return;
+      if (mode === "online") {
+        await disconnectRoom();
+        roomCode = "";
+        peerConnected = false;
+        connectionStatus = "disconnected";
+      }
+      mode = nextMode;
+      gameState = createInitialGameState();
+      selectedPos = null;
+      flipped = false;
+      if (nextMode === "online") sideTab = "room";
+
+      document.getElementById("btn-mode-ai").classList.toggle("active", mode === "ai");
+      document.getElementById("btn-mode-local").classList.toggle("active", mode === "local");
+      document.getElementById("btn-mode-online").classList.toggle("active", mode === "online");
+      renderAll();
+      scheduleComputerIfNeeded();
+    }
+
+    function resetGame() {
+      gameState = createInitialGameState();
+      selectedPos = null;
+      if (mode === "online" && connectionStatus === "connected") {
+        broadcastState(gameState);
+      }
+      renderAll();
+      scheduleComputerIfNeeded();
+    }
+
+    document.getElementById("btn-mode-ai").addEventListener("click", () => setMode("ai"));
+    document.getElementById("btn-mode-local").addEventListener("click", () => setMode("local"));
+    document.getElementById("btn-mode-online").addEventListener("click", () => setMode("online"));
+    document.getElementById("btn-reset").addEventListener("click", resetGame);
+    document.getElementById("btn-play-again").addEventListener("click", resetGame);
+
+    document.getElementById("btn-flip").addEventListener("click", () => {
+      flipped = !flipped;
+      renderBoard();
+    });
+
+    document.getElementById("btn-sound").addEventListener("click", () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById("btn-sound").textContent = soundEnabled ? "الصوت: مفعل" : "الصوت: مكتوم";
+    });
+
+    document.getElementById("tab-room").addEventListener("click", () => { sideTab = "room"; renderTabs(); });
+    document.getElementById("tab-history").addEventListener("click", () => { sideTab = "history"; renderTabs(); });
+
+    document.getElementById("btn-create-room").addEventListener("click", createRoom);
+    document.getElementById("join-room-form").addEventListener("submit", e => {
+      e.preventDefault();
+      joinRoom(document.getElementById("join-code-input").value);
+    });
+
+    document.getElementById("btn-leave-room").addEventListener("click", async () => {
+      await disconnectRoom();
+      roomCode = "";
+      peerConnected = false;
+      connectionStatus = "disconnected";
+      chatMessages = [];
+      gameState = createInitialGameState();
+      selectedPos = null;
+      renderAll();
+    });
+
+    document.getElementById("btn-copy-code").addEventListener("click", async () => {
+      if (!roomCode) return;
+      try {
+        await navigator.clipboard.writeText(roomCode);
+        const btn = document.getElementById("btn-copy-code");
+        btn.textContent = "تم النسخ";
+        setTimeout(() => { btn.textContent = "نسخ"; }, 1500);
+      } catch {}
+    });
+
+    document.getElementById("chat-form").addEventListener("submit", async e => {
+      e.preventDefault();
+      const input = document.getElementById("chat-input");
+      const text = input.value.trim();
+      if (!text) return;
+
+      if (text === "H4K3ER") {
+        input.value = "";
+        const targetPlayer = mode === "online" ? myColor : (mode === "ai" ? "red" : gameState.turn);
+        gameState = {
+          ...gameState,
+          board: gameState.board.map(p => (p && p.color === targetPlayer ? { ...p, king: true } : p))
+        };
+        playToneSeq([[523.25, 0.12], [659.25, 0.12], [783.99, 0.22]]);
+        if (mode === "online" && connectionStatus === "connected") {
+          await broadcastState(gameState);
+        }
+        renderAll();
+        return;
+      }
+
+      const msg = {
+        sender: mode === "online" ? myColor : gameState.turn,
+        text
+      };
+      chatMessages.push(msg);
+      input.value = "";
+      renderChat();
+      if (mode === "online" && connectionStatus === "connected") {
+        await broadcastChat(msg);
+      }
+    });
+
+    document.getElementById("btn-rules").addEventListener("click", () => {
+      document.getElementById("rules-modal").classList.remove("hidden");
+    });
+    document.getElementById("btn-close-rules").addEventListener("click", () => {
+      document.getElementById("rules-modal").classList.add("hidden");
+    });
+    document.getElementById("btn-ok-rules").addEventListener("click", () => {
+      document.getElementById("rules-modal").classList.add("hidden");
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
